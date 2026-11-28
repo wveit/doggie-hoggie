@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: doggie
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-doggie}
+      POSTGRES_DB: doggie
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U doggie"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://doggie:${POSTGRES_PASSWORD:-doggie}@db:5432/doggie
+    ports:
+      - "3000:3000"
+
+volumes:
+  db-data:

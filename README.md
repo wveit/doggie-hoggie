@@ -69,12 +69,43 @@ dogs got walked/fed.
 - Access is by invitation only.
 
 ## Platforms and deployment
-- Web app with PWA support (push notifications, installable).
-  A native mobile app is preferred in the long run.
+- Web app (React + Vite) built as a PWA (planned: push notifications, installable).
+  A native mobile app may follow if iOS push proves unreliable (e.g. via Capacitor).
+- Server: Node + TypeScript + Fastify, Postgres via Drizzle ORM.
 - Self-hosted: Docker / docker-compose for launch, and also runnable directly
   on a machine without containers.
-- Relational database.
-- Stack: TypeScript + React; backend (Express or Next.js) to be decided.
+
+## Getting started
+
+### Google credentials
+Create an OAuth client (Web application) in the Google Cloud console and add the
+authorized redirect URI `<BASE_URL>/api/auth/google/callback`.
+
+### With Docker
+```sh
+cp .env.example .env   # fill in Google credentials and INITIAL_ADMIN_EMAIL
+docker compose up --build
+```
+Open http://localhost:3000 and sign in with `INITIAL_ADMIN_EMAIL`.
+
+### Without Docker (development)
+Requires Node 22+ and a Postgres database.
+```sh
+npm install
+export DATABASE_URL=postgres://... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... \
+  INITIAL_ADMIN_EMAIL=you@example.com BASE_URL=http://localhost:5173
+npm run dev:server   # API on :3000 (runs migrations on start)
+npm run dev:web      # Vite on :5173, proxies /api to the server
+npm test             # server tests (in-memory Postgres, no setup needed)
+```
+For production without Docker: `npm run build && npm start` (set `WEB_DIST=web/dist`
+to serve the web app from the server).
+
+## Status
+- [x] Milestone 1: foundation: login, groups, roles, invitations
+- [ ] Milestone 2: schedule, walk/feed instances, mark done / take ownership
+- [ ] Milestone 3: trades and notifications
+- [ ] Milestone 4: PWA polish, web push, email
 
 ## Future ideas
 - Optional walk details (duration, notes, pee/poop) without adding friction
@@ -84,6 +115,4 @@ dogs got walked/fed.
 - Additional login methods.
 
 ## Open questions
-- Backend framework and database choice.
-- PWA vs. native mobile app.
 - Design for optional walk details.
