@@ -27,13 +27,16 @@ export async function setup() {
     },
   }
   const config: Config = {
-    PORT: 0,
-    DATABASE_URL: '',
     BASE_URL: 'http://localhost:5173',
+    SERVER_PORT: 0,
     GOOGLE_CLIENT_ID: 'id',
     GOOGLE_CLIENT_SECRET: 'secret',
     INITIAL_ADMIN_EMAIL: ADMIN_EMAIL,
-    SESSION_DAYS: 30,
+    DB_HOST: '',
+    DB_PORT: 5432,
+    DB_USER: '',
+    DB_PASSWORD: '',
+    DB_NAME: '',
   }
   const app = buildApp({ db, config, oauth })
 

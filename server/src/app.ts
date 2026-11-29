@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import cookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
@@ -20,6 +21,9 @@ export interface AppDeps {
   config: Config
   oauth: OAuthProvider
 }
+
+// The built web app, served when present (production builds and Docker).
+const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url))
 
 const SESSION_COOKIE = 'session'
 const OAUTH_COOKIE = 'oauth'
@@ -90,7 +94,7 @@ export function buildApp({ db, config, oauth }: AppDeps) {
     }
     if (!user) return reply.redirect('/?error=not_invited')
 
-    const session = await createSession(db, user.id, config.SESSION_DAYS)
+    const session = await createSession(db, user.id)
     setSession(reply, session.token, session.expiresAt)
     return reply.redirect('/')
   })
@@ -104,8 +108,8 @@ export function buildApp({ db, config, oauth }: AppDeps) {
 
   app.register(groupRoutes, { db })
 
-  if (config.WEB_DIST && existsSync(config.WEB_DIST)) {
-    app.register(fastifyStatic, { root: config.WEB_DIST })
+  if (existsSync(WEB_DIST)) {
+    app.register(fastifyStatic, { root: WEB_DIST })
     app.setNotFoundHandler((req: FastifyRequest, reply: FastifyReply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ error: 'Not found' })
       return reply.sendFile('index.html')

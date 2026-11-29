@@ -9,7 +9,7 @@ RUN npm run build
 
 FROM node:22-alpine
 WORKDIR /app
-ENV NODE_ENV=production WEB_DIST=/app/web/dist
+ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY web/package.json web/

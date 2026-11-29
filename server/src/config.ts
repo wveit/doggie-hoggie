@@ -1,27 +1,32 @@
 import { z } from 'zod'
 
+// Every setting is required and comes from .env (see .env.example).
+const required = z.string().trim().min(1)
+const port = z.coerce.number().int().min(1).max(65535)
+
 const schema = z.object({
-  PORT: z.coerce.number().default(3000),
-  DATABASE_URL: z.string().min(1),
-  // Public URL of the app, used to build the OAuth redirect URI.
-  BASE_URL: z.string().url().default('http://localhost:5173'),
-  GOOGLE_CLIENT_ID: z.string().min(1),
-  GOOGLE_CLIENT_SECRET: z.string().min(1),
-  INITIAL_ADMIN_EMAIL: z.string().email(),
-  SESSION_DAYS: z.coerce.number().default(30),
-  // Directory of the built web app to serve, if present.
-  WEB_DIST: z.string().optional(),
+  BASE_URL: z.url(),
+  SERVER_PORT: port,
+  GOOGLE_CLIENT_ID: required,
+  GOOGLE_CLIENT_SECRET: required,
+  INITIAL_ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email()),
+  DB_HOST: required,
+  DB_PORT: port,
+  DB_USER: required,
+  DB_PASSWORD: required,
+  DB_NAME: required,
 })
 
-export type Config = Omit<z.infer<typeof schema>, 'INITIAL_ADMIN_EMAIL'> & {
-  INITIAL_ADMIN_EMAIL: string
-}
+export type Config = z.infer<typeof schema>
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env)
   if (!parsed.success) {
-    const problems = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`)
-    throw new Error(`Invalid configuration:\n${problems.join('\n')}`)
+    const problems = parsed.error.issues.map((i) => {
+      const key = String(i.path[0])
+      return env[key]?.trim() ? `  ${key}: ${i.message}` : `  ${key}: missing`
+    })
+    throw new Error(`Invalid settings in .env:\n${problems.join('\n')}`)
   }
-  return { ...parsed.data, INITIAL_ADMIN_EMAIL: parsed.data.INITIAL_ADMIN_EMAIL.toLowerCase() }
+  return parsed.data
 }

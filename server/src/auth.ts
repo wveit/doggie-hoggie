@@ -43,11 +43,13 @@ export function googleProvider(opts: {
   }
 }
 
+const SESSION_DAYS = 30
+
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
-export async function createSession(db: Db, userId: string, days: number) {
+export async function createSession(db: Db, userId: string) {
   const token = randomBytes(32).toString('base64url')
-  const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000)
   await db.insert(sessions).values({ id: hashToken(token), userId, expiresAt })
   return { token, expiresAt }
 }

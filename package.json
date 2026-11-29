@@ -3,6 +3,7 @@
   "private": true,
   "workspaces": ["server", "web"],
   "scripts": {
+    "db:up": "node scripts/db-up.mjs",
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w web && npm run build -w server",

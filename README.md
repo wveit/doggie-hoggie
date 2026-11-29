@@ -77,29 +77,38 @@ dogs got walked/fed.
 
 ## Getting started
 
+All settings live in one `.env` file in the project root, read by the server,
+the Vite dev server, docker compose and `npm run db:up`. Copy `.env.example`
+to `.env` and fill it in; every value is required.
+
 ### Google credentials
 Create an OAuth client (Web application) in the Google Cloud console and add the
 authorized redirect URI `<BASE_URL>/api/auth/google/callback`.
 
-### With Docker
-```sh
-cp .env.example .env   # fill in Google credentials and INITIAL_ADMIN_EMAIL
-docker compose up --build
-```
-Open http://localhost:3000 and sign in with `INITIAL_ADMIN_EMAIL`.
-
-### Without Docker (development)
-Requires Node 22+ and a Postgres database.
+### Development
+Requires Node 22+ and Docker (for Postgres).
 ```sh
 npm install
-export DATABASE_URL=postgres://... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... \
-  INITIAL_ADMIN_EMAIL=you@example.com BASE_URL=http://localhost:5173
-npm run dev:server   # API on :3000 (runs migrations on start)
-npm run dev:web      # Vite on :5173, proxies /api to the server
+npm run db:up        # start Postgres in Docker, using the DB_* settings
+npm run dev:server   # API on SERVER_PORT (runs migrations on start)
+npm run dev:web      # Vite on :5173, forwards /api to the API server
 npm test             # server tests (in-memory Postgres, no setup needed)
 ```
-For production without Docker: `npm run build && npm start` (set `WEB_DIST=web/dist`
-to serve the web app from the server).
+Open http://localhost:5173 (`BASE_URL`).
+
+### With Docker compose
+In `.env`, set `BASE_URL` to the address people will use (e.g.
+`http://localhost:3000`) and `DB_HOST=db`. Then:
+```sh
+docker compose up --build
+```
+
+### Without Docker (production)
+Point the `DB_*` settings at your Postgres server, then:
+```sh
+npm install && npm run build && npm start
+```
+The server serves the built web app on `SERVER_PORT`.
 
 ## Status
 - [x] Milestone 1: foundation: login, groups, roles, invitations
