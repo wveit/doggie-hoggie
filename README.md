@@ -45,9 +45,14 @@ dogs got walked/fed.
 
 ### Schedule
 - Each walk/feed has a time window.
-- Weekly recurring schedule with fixed times.
-- Rules must support alternation, e.g. alternating Sunday mornings assigned to
-  two different walkers.
+- Weekly recurring schedule with fixed times. Each schedule entry is one
+  weekday and one time window, with a list of walkers who take turns week by
+  week (e.g. alternating Sunday mornings between two walkers).
+- Walks/feeds are created from the schedule. Editing an entry (or the group's
+  time zone) resets its upcoming walks/feeds that aren't done yet; done ones
+  and past ones are kept as they were.
+- Walkers can take ownership of unassigned walks/feeds; taking one from
+  another walker is a trade.
 - More general recurrence rules are planned.
 
 ### Late or missed walks/feeds
@@ -112,7 +117,7 @@ The server serves the built web app on `SERVER_PORT`.
 
 ## Status
 - [x] Milestone 1: foundation: login, groups, roles, invitations
-- [ ] Milestone 2: schedule, walk/feed instances, mark done / take ownership
+- [x] Milestone 2: schedule, walk/feed instances, mark done / take ownership
 - [ ] Milestone 3: trades and notifications
 - [ ] Milestone 4: PWA polish, web push, email
 

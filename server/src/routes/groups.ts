@@ -1,9 +1,11 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
-import { HttpError, requireUser, type User } from '../http.js'
+import { access } from '../access.js'
+import { HttpError, requireUser } from '../http.js'
 import type { Db } from '../db/index.js'
-import { groups, invitations, memberships, users } from '../db/schema.js'
+import { groups, invitations, memberships, slots, users } from '../db/schema.js'
+import { removeFromSchedule, resetUpcoming } from '../schedule.js'
 
 const timezone = z.string().refine((tz) => {
   try {
@@ -18,37 +20,8 @@ const email = z.string().trim().toLowerCase().pipe(z.email())
 const role = z.enum(['admin', 'walker'])
 const idParam = z.object({ groupId: z.uuid() })
 
-export const groupRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
-  async function loadGroup(groupId: string) {
-    const [group] = await db.select().from(groups).where(eq(groups.id, groupId))
-    if (!group) throw new HttpError(404, 'Group not found')
-    return group
-  }
-
-  async function membershipOf(user: User, groupId: string) {
-    const [m] = await db
-      .select()
-      .from(memberships)
-      .where(and(eq(memberships.userId, user.id), eq(memberships.groupId, groupId)))
-    return m ?? null
-  }
-
-  // Any member (or an app admin) may view a group. Non-members get a 404 so
-  // group existence isn't leaked.
-  async function requireView(user: User, groupId: string) {
-    const group = await loadGroup(groupId)
-    const m = await membershipOf(user, groupId)
-    if (!m && !user.isAppAdmin) throw new HttpError(404, 'Group not found')
-    return { group, membership: m }
-  }
-
-  async function requireManage(user: User, groupId: string) {
-    const ctx = await requireView(user, groupId)
-    if (!user.isAppAdmin && ctx.membership?.role !== 'admin') {
-      throw new HttpError(403, 'Group admin access required')
-    }
-    return ctx
-  }
+export const groupRoutes: FastifyPluginAsync<{ db: Db; now: () => Date }> = async (app, { db, now }) => {
+  const { requireView, requireManage } = access(db)
 
   async function adminCount(groupId: string) {
     const [row] = await db
@@ -113,7 +86,7 @@ export const groupRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =
   app.patch('/api/groups/:groupId', async (req) => {
     const user = requireUser(req)
     const { groupId } = idParam.parse(req.params)
-    await requireManage(user, groupId)
+    const { group: before } = await requireManage(user, groupId)
     const body = z
       .object({
         name: z.string().trim().min(1).max(100),
@@ -123,8 +96,19 @@ export const groupRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =
       .partial()
       .parse(req.body)
     if (Object.keys(body).length === 0) throw new HttpError(400, 'Nothing to update')
-    const [group] = await db.update(groups).set(body).where(eq(groups.id, groupId)).returning()
-    return group
+    return db.transaction(async (tx) => {
+      const [group] = await tx.update(groups).set(body).where(eq(groups.id, groupId)).returning()
+      // Schedule times are in the group's zone, so upcoming walks/feeds move.
+      if (body.timezone && body.timezone !== before.timezone) {
+        const ids = await tx.select({ id: slots.id }).from(slots).where(eq(slots.groupId, groupId))
+        await resetUpcoming(
+          tx,
+          ids.map((r) => r.id),
+          now(),
+        )
+      }
+      return group
+    })
   })
 
   app.get('/api/groups/:groupId/members', async (req) => {
@@ -163,8 +147,7 @@ export const groupRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =
   app.delete('/api/groups/:groupId/members/:userId', async (req) => {
     const user = requireUser(req)
     const { groupId, userId } = idParam.extend({ userId: z.uuid() }).parse(req.params)
-    if (userId === user.id) await requireView(user, groupId)
-    else await requireManage(user, groupId)
+    const { group } = userId === user.id ? await requireView(user, groupId) : await requireManage(user, groupId)
     const [target] = await db
       .select()
       .from(memberships)
@@ -173,9 +156,10 @@ export const groupRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =
     if (target.role === 'admin' && (await adminCount(groupId)) <= 1) {
       throw new HttpError(409, 'A group needs at least one admin')
     }
-    await db
-      .delete(memberships)
-      .where(and(eq(memberships.userId, userId), eq(memberships.groupId, groupId)))
+    await db.transaction(async (tx) => {
+      await tx.delete(memberships).where(and(eq(memberships.userId, userId), eq(memberships.groupId, groupId)))
+      await removeFromSchedule(tx, group, userId, now())
+    })
     return { ok: true }
   })
 

@@ -15,11 +15,14 @@ import type { Config } from './config.js'
 import type { Db } from './db/index.js'
 import { HttpError, type User } from './http.js'
 import { groupRoutes } from './routes/groups.js'
+import { scheduleRoutes } from './routes/schedule.js'
 
 export interface AppDeps {
   db: Db
   config: Config
   oauth: OAuthProvider
+  // Injectable clock, for tests.
+  now?: () => Date
 }
 
 // The built web app, served when present (production builds and Docker).
@@ -28,7 +31,7 @@ const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url))
 const SESSION_COOKIE = 'session'
 const OAUTH_COOKIE = 'oauth'
 
-export function buildApp({ db, config, oauth }: AppDeps) {
+export function buildApp({ db, config, oauth, now = () => new Date() }: AppDeps) {
   const app = Fastify({ logger: false })
   const secure = config.BASE_URL.startsWith('https:')
   app.register(cookie)
@@ -106,7 +109,8 @@ export function buildApp({ db, config, oauth }: AppDeps) {
     return { ok: true }
   })
 
-  app.register(groupRoutes, { db })
+  app.register(groupRoutes, { db, now })
+  app.register(scheduleRoutes, { db, now })
 
   if (existsSync(WEB_DIST)) {
     app.register(fastifyStatic, { root: WEB_DIST })

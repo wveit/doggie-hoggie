@@ -8,7 +8,11 @@ import { migrationsFolder, schema, type Db } from '../src/db/index.js'
 
 export const ADMIN_EMAIL = 'root@example.com'
 
+// Tests start at Monday 2026-03-02 05:00 in America/Denver; DST starts Sunday 03-08.
+export const START = new Date('2026-03-02T12:00:00Z')
+
 export async function setup() {
+  const clock = { now: START }
   const client = new PGlite()
   const db = drizzle(client, { schema }) as unknown as Db
   await migrate(drizzle(client), { migrationsFolder })
@@ -38,7 +42,7 @@ export async function setup() {
     DB_PASSWORD: '',
     DB_NAME: '',
   }
-  const app = buildApp({ db, config, oauth })
+  const app = buildApp({ db, config, oauth, now: () => clock.now })
 
   async function login(code: string) {
     const start = await app.inject({ method: 'GET', url: '/api/auth/google' })
@@ -60,5 +64,5 @@ export async function setup() {
       app.inject({ method, url, cookies, payload })
   }
 
-  return { app, db, login, as }
+  return { app, db, login, as, clock }
 }

@@ -42,3 +42,31 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   if (!res.ok) throw new ApiError(res.status, data.error ?? res.statusText)
   return data as T
 }
+
+export type Kind = 'walk' | 'feed'
+
+export interface Slot {
+  id: string
+  kind: Kind
+  label: string
+  weekday: number // 1 = Monday ... 7 = Sunday
+  startTime: string // HH:MM in the group's time zone
+  endTime: string
+  rotation: string[]
+  next: { date: string; assigneeId: string | null }
+}
+
+export interface Occurrence {
+  id: string
+  slotId: string | null
+  extra: boolean
+  kind: Kind
+  label: string
+  localDate: string
+  startsAt: string
+  endsAt: string
+  assignee: { id: string; name: string } | null
+  doneAt: string | null
+  doneBy: { id: string; name: string } | null
+  createdBy: string | null
+}

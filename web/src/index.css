@@ -58,3 +58,39 @@ button.active {
   text-decoration: none;
   color: inherit;
 }
+
+.card {
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.chip button {
+  padding: 0 0.4rem;
+}
+
+.tabs {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  padding-bottom: 0.5rem;
+}
+
+li.occurrence {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  padding-bottom: 0.5rem;
+}
+
+li.done {
+  opacity: 0.6;
+}
+
+li.missed .status {
+  color: #d33;
+  font-weight: bold;
+}
